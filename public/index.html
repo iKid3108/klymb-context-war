@@ -46,7 +46,7 @@ li{margin:.35em 0}.mut{color:var(--mut)}
 </ul></div>
 <p class="mut">Built solo by Diki with AI tools during the 48-hour window. Fictional data only.</p>
 </div>
-<script>
+<script>var module={exports:{}};</script><script src="engine.js"></script><script>
 const CASES={
 demo:{case_id:"demo",question:"Is Asha eligible for the Nexa drive?",documents:[
 {id:"D1",text:"Final policy: Nexa requires a CGPA of at least 7.0 and zero active backlogs."},
@@ -73,8 +73,9 @@ async function run(){
  const st=document.getElementById('status'),out=document.getElementById('out');
  let body;try{body=JSON.parse(document.getElementById('in').value)}catch(e){st.textContent='Invalid JSON';return}
  st.textContent='Deciding…';
- const r=await fetch('/api/context-war',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
- const j=await r.json();st.textContent='';
+ let j;try{const r=await fetch('/api/context-war',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!r.ok)throw 0;j=await r.json();}catch(e){const d=module.exports.decide(body);j={case_id:body.case_id,decision:d.decision,evidence:d.evidence,explanation:d.explanation};}
+ st.textContent='';
  out.innerHTML='<p class="dec '+j.decision+'">'+j.decision.replace('_',' ').toUpperCase()+'</p>'+
   '<p>Evidence: '+j.evidence.map(e=>'<span class="chip">'+e+'</span>').join('')+'</p>'+
   '<p class="mut">'+j.explanation+'</p><pre class="mut">'+JSON.stringify(j,null,2)+'</pre>';
