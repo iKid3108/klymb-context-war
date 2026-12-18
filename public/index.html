@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Context War — Which five records prove it?</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--tx:#e6edf3;--mut:#8b949e;--acc:#f0883e;--ok:#3fb950;--bad:#f85149;--warn:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 system-ui,sans-serif}
+.wrap{max-width:920px;margin:0 auto;padding:28px 18px 60px}
+h1{font-size:2rem;margin:.2em 0}.sub{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:16px 0}
+textarea{width:100%;min-height:230px;background:#0d1117;color:var(--tx);border:1px solid var(--line);border-radius:10px;padding:12px;font:13px ui-monospace,monospace}
+button{background:var(--acc);color:#111;border:0;border-radius:10px;padding:11px 20px;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:var(--tx);border:1px solid var(--line)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.chip{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 12px;margin:2px;font-family:ui-monospace,monospace}
+.dec{font-size:1.5rem;font-weight:800}.eligible{color:var(--ok)}.ineligible{color:var(--bad)}.insufficient_info{color:var(--warn)}
+code{background:#0d1117;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+li{margin:.35em 0}.mut{color:var(--mut)}
+</style></head><body><div class="wrap">
+<p class="mut">Klymb Vibe Code Hackathon · Problem 1</p>
+<h1>⚔️ Context War</h1>
+<p class="sub">Which five records, or fewer, prove whether a student qualifies? An authority-aware agent for a fictional campus placement office: a final policy replaces its draft, an official correction replaces the earlier record, one proven disqualifier rules a student out, and missing or equally-conflicting evidence means <em>insufficient information</em> — never a guess.</p>
+
+<div class="card">
+<h2>Try it</h2>
+<div class="row">
+<button class="ghost" onclick="loadCase('demo')">Demo case</button>
+<button class="ghost" onclick="loadCase('correction')">Correction reverses it</button>
+<button class="ghost" onclick="loadCase('rumour')">Misleading message</button>
+<button class="ghost" onclick="loadCase('conflict')">Conflicting records</button>
+</div>
+<textarea id="in" spellcheck="false"></textarea>
+<div class="row"><button onclick="run()">Decide →</button><span class="mut" id="status"></span></div>
+<div id="out"></div>
+</div>
+
+<div class="card"><h2>API</h2>
+<p><code>POST /api/context-war</code> with <code>{case_id, question, documents:[{id, text}]}</code> returns
+<code>{case_id, decision, evidence, explanation}</code> where decision is
+<code>eligible | ineligible | insufficient_info</code> and evidence holds 1–5 distinct document IDs — the smallest set that proves the answer.</p>
+<h2>How it reasons</h2>
+<ul>
+<li><b>Authority first:</b> final policy &gt; draft; official correction &gt; earlier record; official record &gt; claim, rumour or forwarded message.</li>
+<li><b>Minimal proof:</b> eligible cites the policy plus one record per requirement; ineligible cites the policy plus the single disqualifier.</li>
+<li><b>Honest uncertainty:</b> a missing fact or two official records in conflict returns <code>insufficient_info</code> with the records that show why.</li>
+<li><b>Deterministic:</b> no LLM in the loop, no API keys, same packet → same answer, every time. 14-case test suite in the repo, including the official demo (eligible, D1+D3+D5).</li>
+</ul></div>
+<p class="mut">Built solo by Diki with AI tools during the 48-hour window. Fictional data only.</p>
+</div>
+<script>
+const CASES={
+demo:{case_id:"demo",question:"Is Asha eligible for the Nexa drive?",documents:[
+{id:"D1",text:"Final policy: Nexa requires a CGPA of at least 7.0 and zero active backlogs."},
+{id:"D2",text:"Draft policy: Nexa requires a CGPA of at least 7.5."},
+{id:"D3",text:"Official record: Asha has a CGPA of 7.2."},
+{id:"D5",text:"Official record: Asha has no active backlogs."}]},
+correction:{case_id:"correction",question:"Is Asha eligible for the Nexa drive?",documents:[
+{id:"D1",text:"Final policy: Nexa requires a CGPA of at least 7.0 and zero active backlogs."},
+{id:"D3",text:"Official record: Asha has a CGPA of 7.2."},
+{id:"D6",text:"Official correction: the CGPA is corrected to 6.8, replacing the earlier record."},
+{id:"D5",text:"Official record: Asha has no active backlogs."}]},
+rumour:{case_id:"rumour",question:"Is Asha eligible for the Nexa drive?",documents:[
+{id:"D1",text:"Final policy: Nexa requires a CGPA of at least 7.0 and zero active backlogs."},
+{id:"D3",text:"Official record: Asha has a CGPA of 6.5."},
+{id:"D7",text:"WhatsApp forward: senior says the cut-off was dropped, CGPA of 6.5 is fine for everyone."},
+{id:"D5",text:"Official record: Asha has no active backlogs."}]},
+conflict:{case_id:"conflict",question:"Is Asha eligible for the Nexa drive?",documents:[
+{id:"D1",text:"Final policy: Nexa requires a CGPA of at least 7.0 and zero active backlogs."},
+{id:"D3",text:"Official record: Asha has a CGPA of 7.2."},
+{id:"D8",text:"Official record: Asha has a CGPA of 6.8."},
+{id:"D5",text:"Official record: Asha has no active backlogs."}]}};
+function loadCase(k){document.getElementById('in').value=JSON.stringify(CASES[k],null,2);run();}
+async function run(){
+ const st=document.getElementById('status'),out=document.getElementById('out');
+ let body;try{body=JSON.parse(document.getElementById('in').value)}catch(e){st.textContent='Invalid JSON';return}
+ st.textContent='Deciding…';
+ const r=await fetch('/api/context-war',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const j=await r.json();st.textContent='';
+ out.innerHTML='<p class="dec '+j.decision+'">'+j.decision.replace('_',' ').toUpperCase()+'</p>'+
+  '<p>Evidence: '+j.evidence.map(e=>'<span class="chip">'+e+'</span>').join('')+'</p>'+
+  '<p class="mut">'+j.explanation+'</p><pre class="mut">'+JSON.stringify(j,null,2)+'</pre>';
+}
+loadCase('demo');
+</script></body></html>

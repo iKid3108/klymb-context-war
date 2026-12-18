@@ -1,0 +1,1 @@
+{"description":"Context War — authority-aware placement eligibility agent (Klymb Vibe Code Hackathon, Problem 1)","name":"context-war","private":true,"scripts":{"test":"node test/engine.test.js"},"version":"1.0.0"}
